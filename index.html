@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>학생 스터디 플래너</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink: '#172033',
+            line: '#f3d7d4',
+            main: '#ec4899',
+            mint: '#f97316',
+            warn: '#fb7185'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { letter-spacing: 0; }
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .tab-active { color: #be185d; border-color: #ec4899; background: #fff1f2; }
+    .fade-done { opacity: .45; text-decoration: line-through; }
+    .bar { min-width: 4px; }
+    .sticker { filter: drop-shadow(0 10px 18px rgba(236, 72, 153, .18)); }
+  </style>
+</head>
+<body class="bg-rose-50 text-ink">
+  <div class="mx-auto flex min-h-screen w-full max-w-6xl flex-col">
+    <header class="sticky top-0 z-20 border-b border-line bg-white/95 backdrop-blur">
+      <div class="flex items-center justify-between gap-3 px-4 py-4">
+        <div>
+          <h1 class="text-xl font-extrabold">스터디 플래너</h1>
+          <p id="todayLabel" class="text-sm text-slate-500"></p>
+        </div>
+        <div class="rounded-lg bg-rose-100 px-3 py-2 text-right">
+          <p class="text-xs text-slate-500">오늘 공부</p>
+          <p id="todayTotal" class="font-bold text-main">0분</p>
+        </div>
+      </div>
+      <nav class="grid grid-cols-5 gap-1 px-2 pb-2 text-xs font-semibold sm:text-sm">
+        <button data-tab="today" class="tab-btn rounded-lg border border-transparent px-2 py-2">오늘</button>
+        <button data-tab="deadlines" class="tab-btn rounded-lg border border-transparent px-2 py-2">D-Day</button>
+        <button data-tab="list" class="tab-btn rounded-lg border border-transparent px-2 py-2">목록</button>
+        <button data-tab="stats" class="tab-btn rounded-lg border border-transparent px-2 py-2">현황</button>
+        <button data-tab="review" class="tab-btn rounded-lg border border-transparent px-2 py-2">회고</button>
+      </nav>
+    </header>
+
+    <main class="flex-1 px-4 py-5">
+      <section id="tab-today" class="tab-panel space-y-5">
+        <article class="relative overflow-hidden rounded-lg border border-line bg-white p-4 shadow-sm">
+          <div class="flex items-center gap-4">
+            <img id="mascotImage" alt="분홍 고양이 공부 마스코트" class="sticker h-20 w-20 shrink-0 sm:h-24 sm:w-24">
+            <div class="min-w-0">
+              <p class="text-sm font-bold text-main">오늘 공부판</p>
+              <h2 class="text-xl font-black sm:text-2xl">할 일을 하나 고르고 바로 시작해요</h2>
+              <p class="mt-1 text-sm text-slate-500">계획, 타이머, 기록이 오늘 화면에 모여 있습니다.</p>
+            </div>
+          </div>
+          <img id="sparkleImage" alt="" class="sticker pointer-events-none absolute -right-4 -top-4 h-20 w-20 opacity-80" aria-hidden="true">
+        </article>
+        <div class="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
+          <article class="rounded-lg border border-line bg-white p-4 shadow-sm">
+            <div class="mb-4 flex items-center justify-between gap-3">
+              <h2 class="text-lg font-bold">오늘 할 일</h2>
+              <label class="flex items-center gap-2 text-sm text-slate-600">
+                <input id="hideDone" type="checkbox" class="h-4 w-4 rounded border-slate-300">
+                완료 숨기기
+              </label>
+            </div>
+            <form id="taskForm" class="grid gap-3 sm:grid-cols-2">
+              <input id="taskId" type="hidden">
+              <label class="block">
+                <span class="mb-1 block text-sm font-semibold">날짜</span>
+                <input id="taskDate" type="date" class="w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-main">
+              </label>
+              <label class="block">
+                <span class="mb-1 block text-sm font-semibold">과목</span>
+                <input id="subject" type="text" maxlength="24" placeholder="예: 수학" class="w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-main">
+              </label>
+              <label class="block sm:col-span-2">
+                <span class="mb-1 block text-sm font-semibold">할 일</span>
+                <input id="taskTitle" type="text" maxlength="80" placeholder="예: 함수 문제집 20문제" class="w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-main">
+              </label>
+              <label class="block">
+                <span class="mb-1 block text-sm font-semibold">목표 시간</span>
+                <input id="targetMin" type="number" min="1" max="720" placeholder="분 단위" class="w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-main">
+              </label>
+              <label class="block">
+                <span class="mb-1 block text-sm font-semibold">우선순위</span>
+                <select id="priority" class="w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-main">
+                  <option value="높음">높음</option>
+                  <option value="보통" selected>보통</option>
+                  <option value="낮음">낮음</option>
+                </select>
+              </label>
+              <div class="flex gap-2 sm:col-span-2">
+                <button class="flex-1 rounded-lg bg-main px-4 py-2 font-bold text-white shadow-sm" type="submit">추가</button>
+                <button id="cancelEdit" class="hidden rounded-lg border border-line px-4 py-2 font-bold text-slate-700" type="button">취소</button>
+              </div>
+              <p id="taskError" class="hidden text-sm font-semibold text-red-600 sm:col-span-2"></p>
+            </form>
+          </article>
+
+          <article class="rounded-lg border border-line bg-white p-4 shadow-sm">
+            <div class="mb-4 flex items-center justify-between gap-3">
+              <h2 class="text-lg font-bold">집중 타이머</h2>
+              <img id="clockImage" alt="귀여운 알람시계" class="sticker h-12 w-12">
+            </div>
+            <label class="block">
+              <span class="mb-1 block text-sm font-semibold">공부할 일 선택</span>
+              <select id="timerTask" class="w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-main"></select>
+            </label>
+            <div class="my-5 rounded-lg bg-slate-100 py-7 text-center">
+              <p id="timerSubject" class="mb-1 text-sm font-semibold text-slate-500">할 일을 선택하세요</p>
+              <p id="timerDisplay" class="text-5xl font-black tabular-nums">00:00:00</p>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <button id="startTimer" class="rounded-lg bg-mint px-3 py-3 font-bold text-white">시작</button>
+              <button id="stopTimer" class="rounded-lg bg-slate-800 px-3 py-3 font-bold text-white">정지</button>
+              <button id="resetTimer" class="rounded-lg border border-line px-3 py-3 font-bold">리셋</button>
+            </div>
+            <p class="mt-3 text-sm text-slate-500">정지하면 선택한 할 일에 실제 공부 시간이 기록됩니다.</p>
+          </article>
+        </div>
+
+        <article class="rounded-lg border border-line bg-white p-4 shadow-sm">
+          <div id="todayTasks" class="space-y-3"></div>
+        </article>
+      </section>
+
+      <section id="tab-deadlines" class="tab-panel hidden space-y-5">
+        <article class="rounded-lg border border-line bg-white p-4 shadow-sm">
+          <div class="mb-4 flex items-center justify-between gap-3">
+            <h2 class="text-lg font-bold">시험 / 마감 D-Day</h2>
+            <img id="calendarImage" alt="귀여운 달력" class="sticker h-12 w-12">
+          </div>
+          <form id="deadlineForm" class="grid gap-3 sm:grid-cols-[1fr_220px_auto]">
+            <input id="deadlineName" type="text" maxlength="50" placeholder="시험명 또는 마감명" class="rounded-lg border border-line px-3 py-2 outline-none focus:border-main">
+            <input id="deadlineDate" type="date" class="rounded-lg border border-line px-3 py-2 outline-none focus:border-main">
+            <button class="rounded-lg bg-main px-4 py-2 font-bold text-white">추가</button>
+            <p id="deadlineError" class="hidden text-sm font-semibold text-red-600 sm:col-span-3"></p>
+          </form>
+        </article>
+        <article class="rounded-lg border border-line bg-white p-4 shadow-sm">
+          <div id="deadlineList" class="space-y-3"></div>
+        </article>
+      </section>
+
+      <section id="tab-list" class="tab-panel hidden space-y-5">
+        <article class="rounded-lg border border-line bg-white p-4 shadow-sm">
+          <div class="grid gap-3 sm:grid-cols-[180px_1fr]">
+            <label>
+              <span class="mb-1 block text-sm font-semibold">날짜별 필터</span>
+              <input id="listDateFilter" type="date" class="w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-main">
+            </label>
+            <div>
+              <span class="mb-1 block text-sm font-semibold">보기</span>
+              <div class="grid grid-cols-3 gap-2">
+                <button data-list="future" class="list-mode rounded-lg border border-line px-3 py-2 font-bold">앞으로</button>
+                <button data-list="past" class="list-mode rounded-lg border border-line px-3 py-2 font-bold">과거</button>
+                <button data-list="all" class="list-mode rounded-lg border border-line px-3 py-2 font-bold">전체</button>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="rounded-lg border border-line bg-white p-4 shadow-sm">
+          <div id="studyList" class="space-y-3"></div>
+        </article>
+      </section>
+
+      <section id="tab-stats" class="tab-panel hidden space-y-5">
+        <article class="rounded-lg border border-line bg-white p-4 shadow-sm">
+          <div class="mb-4 flex items-center justify-between gap-3">
+            <h2 class="text-lg font-bold">주간 공부 현황</h2>
+            <img id="chartImage" alt="귀여운 그래프" class="sticker h-12 w-12">
+          </div>
+          <div class="grid gap-6 lg:grid-cols-2">
+            <div>
+              <h3 class="mb-3 font-bold">요일별 공부 시간</h3>
+              <div id="weeklyBars" class="space-y-3"></div>
+            </div>
+            <div>
+              <h3 class="mb-3 font-bold">과목별 공부 시간</h3>
+              <div id="subjectBars" class="space-y-3"></div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section id="tab-review" class="tab-panel hidden space-y-5">
+        <article class="rounded-lg border border-line bg-white p-4 shadow-sm">
+          <div class="mb-4 flex items-center justify-between gap-3">
+            <h2 class="text-lg font-bold">회고</h2>
+            <img id="memoImage" alt="귀여운 메모지" class="sticker h-12 w-12">
+          </div>
+          <form id="reflectionForm" class="space-y-3">
+            <label class="block sm:max-w-xs">
+              <span class="mb-1 block text-sm font-semibold">날짜</span>
+              <input id="reviewDate" type="date" class="w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-main">
+            </label>
+            <label class="block">
+              <span class="mb-1 block text-sm font-semibold">오늘 잘한 점</span>
+              <textarea id="goodText" rows="3" maxlength="500" class="w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-main"></textarea>
+            </label>
+            <label class="block">
+              <span class="mb-1 block text-sm font-semibold">막힌 점</span>
+              <textarea id="blockText" rows="3" maxlength="500" class="w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-main"></textarea>
+            </label>
+            <label class="block">
+              <span class="mb-1 block text-sm font-semibold">내일 첫 번째 할 일</span>
+              <input id="tomorrowFirst" type="text" maxlength="120" class="w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-main">
+            </label>
+            <button class="rounded-lg bg-main px-5 py-2 font-bold text-white">저장</button>
+            <p id="reviewSaved" class="hidden text-sm font-semibold text-mint">저장되었습니다.</p>
+          </form>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'studentStudyPlanner.v1';
+    const defaultData = { tasks: [], sessions: [], deadlines: [], reflections: {} };
+    let data = loadData();
+    let activeTab = 'today';
+    let listMode = 'future';
+    let timer = { taskId: '', seconds: 0, startedAt: null, interval: null };
+    const stickerSvgs = {
+      mascot: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="28" fill="#fff1f2"/><path d="M31 46 24 24l21 12a39 39 0 0 1 30 0l21-12-7 22a39 39 0 1 1-58 0Z" fill="#fb7185"/><circle cx="45" cy="62" r="5" fill="#172033"/><circle cx="75" cy="62" r="5" fill="#172033"/><path d="M54 72q6 6 12 0" fill="none" stroke="#172033" stroke-width="4" stroke-linecap="round"/><path d="M33 84h54v14H33z" fill="#f97316"/><path d="M42 87h36" stroke="#fff7ed" stroke-width="5" stroke-linecap="round"/></svg>`,
+      sparkle: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="24" fill="#ffedd5"/><path d="M49 12 58 38l26 10-26 10-9 26-10-26-26-10 26-10Z" fill="#ec4899"/><circle cx="24" cy="22" r="7" fill="#f97316"/><circle cx="73" cy="74" r="6" fill="#fb7185"/></svg>`,
+      clock: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="24" fill="#fff1f2"/><circle cx="48" cy="52" r="29" fill="#ffffff" stroke="#ec4899" stroke-width="7"/><path d="M48 35v18l13 8" fill="none" stroke="#172033" stroke-width="6" stroke-linecap="round"/><path d="M26 22 16 32M70 22l10 10" stroke="#f97316" stroke-width="7" stroke-linecap="round"/><circle cx="37" cy="62" r="3" fill="#fb7185"/><circle cx="59" cy="62" r="3" fill="#fb7185"/></svg>`,
+      calendar: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="24" fill="#fff7ed"/><rect x="20" y="24" width="56" height="52" rx="9" fill="#fff" stroke="#f97316" stroke-width="6"/><path d="M20 40h56" stroke="#fb7185" stroke-width="6"/><path d="M34 20v12M62 20v12" stroke="#172033" stroke-width="6" stroke-linecap="round"/><circle cx="38" cy="55" r="4" fill="#ec4899"/><circle cx="54" cy="55" r="4" fill="#ec4899"/><circle cx="38" cy="67" r="4" fill="#f97316"/></svg>`,
+      chart: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="24" fill="#fff1f2"/><rect x="22" y="52" width="12" height="24" rx="5" fill="#fb7185"/><rect x="42" y="36" width="12" height="40" rx="5" fill="#ec4899"/><rect x="62" y="24" width="12" height="52" rx="5" fill="#f97316"/><path d="M21 78h56" stroke="#172033" stroke-width="5" stroke-linecap="round"/><path d="M25 31c7 5 14 5 21 0s14-5 21 0" fill="none" stroke="#fb7185" stroke-width="5" stroke-linecap="round"/></svg>`,
+      memo: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="24" fill="#ffedd5"/><path d="M25 19h42l10 10v48H25z" fill="#fff" stroke="#f97316" stroke-width="6" stroke-linejoin="round"/><path d="M67 19v13h13" fill="#fff1f2" stroke="#f97316" stroke-width="6" stroke-linejoin="round"/><path d="M37 45h25M37 58h22" stroke="#ec4899" stroke-width="6" stroke-linecap="round"/><circle cx="34" cy="72" r="4" fill="#fb7185"/></svg>`
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const todayISO = () => toISODate(new Date());
+    const toISODate = (date) => {
+      const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+      return local.toISOString().slice(0, 10);
+    };
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const minuteText = (min) => min >= 60 ? `${Math.floor(min / 60)}시간 ${min % 60}분` : `${min}분`;
+    const parseDate = (iso) => new Date(`${iso}T00:00:00`);
+
+    function loadData() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        return { ...defaultData, ...(saved || {}) };
+      } catch {
+        return structuredClone(defaultData);
+      }
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    function init() {
+      $('todayLabel').textContent = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full' }).format(new Date());
+      $('taskDate').value = todayISO();
+      $('deadlineDate').value = todayISO();
+      $('reviewDate').value = todayISO();
+      setStickerImages();
+      bindEvents();
+      loadReflection(todayISO());
+      renderAll();
+    }
+
+    function setStickerImages() {
+      const set = (id, svg) => {
+        const image = $(id);
+        if (image) image.src = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+      };
+      set('mascotImage', stickerSvgs.mascot);
+      set('sparkleImage', stickerSvgs.sparkle);
+      set('clockImage', stickerSvgs.clock);
+      set('calendarImage', stickerSvgs.calendar);
+      set('chartImage', stickerSvgs.chart);
+      set('memoImage', stickerSvgs.memo);
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('.tab-btn').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+      document.querySelectorAll('.list-mode').forEach((btn) => btn.addEventListener('click', () => {
+        listMode = btn.dataset.list;
+        renderStudyList();
+      }));
+      $('taskForm').addEventListener('submit', saveTask);
+      $('cancelEdit').addEventListener('click', resetTaskForm);
+      $('hideDone').addEventListener('change', renderTodayTasks);
+      $('deadlineForm').addEventListener('submit', saveDeadline);
+      $('listDateFilter').addEventListener('change', renderStudyList);
+      $('reflectionForm').addEventListener('submit', saveReflection);
+      $('reviewDate').addEventListener('change', () => loadReflection($('reviewDate').value));
+      $('timerTask').addEventListener('change', () => {
+        timer.taskId = $('timerTask').value;
+        renderTimerInfo();
+      });
+      $('startTimer').addEventListener('click', startTimer);
+      $('stopTimer').addEventListener('click', stopTimer);
+      $('resetTimer').addEventListener('click', resetTimer);
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-panel').forEach((panel) => panel.classList.add('hidden'));
+      $(`tab-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach((btn) => btn.classList.toggle('tab-active', btn.dataset.tab === tab));
+      renderAll();
+    }
+
+    function saveTask(event) {
+      event.preventDefault();
+      const task = readTaskForm();
+      if (!task) return;
+      const existing = data.tasks.find((item) => item.id === task.id);
+      if (existing) Object.assign(existing, task);
+      else data.tasks.push({ ...task, done: false, studiedMin: 0, createdAt: new Date().toISOString() });
+      saveData();
+      resetTaskForm();
+      renderAll();
+    }
+
+    function readTaskForm() {
+      const id = $('taskId').value || uid();
+      const date = $('taskDate').value;
+      const subject = $('subject').value.trim();
+      const title = $('taskTitle').value.trim();
+      const targetMin = Number($('targetMin').value);
+      const priority = $('priority').value;
+      if (!date || !subject || !title || !Number.isFinite(targetMin) || targetMin < 1) {
+        showError('taskError', '날짜, 과목, 할 일, 목표 시간을 모두 올바르게 입력하세요.');
+        return null;
+      }
+      hideError('taskError');
+      const old = data.tasks.find((item) => item.id === id);
+      return { id, date, subject, title, targetMin, priority, done: old?.done || false, studiedMin: old?.studiedMin || 0, createdAt: old?.createdAt || new Date().toISOString() };
+    }
+
+    function editTask(id) {
+      const task = data.tasks.find((item) => item.id === id);
+      if (!task) return;
+      if (activeTab !== 'today') switchTab('today');
+      $('taskId').value = task.id;
+      $('taskDate').value = task.date;
+      $('subject').value = task.subject;
+      $('taskTitle').value = task.title;
+      $('targetMin').value = task.targetMin;
+      $('priority').value = task.priority;
+      $('taskForm').querySelector('button[type="submit"]').textContent = '수정';
+      $('cancelEdit').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetTaskForm() {
+      $('taskForm').reset();
+      $('taskId').value = '';
+      $('taskDate').value = todayISO();
+      $('priority').value = '보통';
+      $('taskForm').querySelector('button[type="submit"]').textContent = '추가';
+      $('cancelEdit').classList.add('hidden');
+      hideError('taskError');
+    }
+
+    function deleteTask(id) {
+      if (timer.taskId === id) resetTimer();
+      data.tasks = data.tasks.filter((item) => item.id !== id);
+      data.sessions = data.sessions.filter((item) => item.taskId !== id);
+      saveData();
+      renderAll();
+    }
+
+    function toggleTask(id) {
+      const task = data.tasks.find((item) => item.id === id);
+      if (!task) return;
+      task.done = !task.done;
+      saveData();
+      renderAll();
+    }
+
+    function saveDeadline(event) {
+      event.preventDefault();
+      const name = $('deadlineName').value.trim();
+      const date = $('deadlineDate').value;
+      if (!name || !date) {
+        showError('deadlineError', '이름과 날짜를 입력하세요.');
+        return;
+      }
+      hideError('deadlineError');
+      data.deadlines.push({ id: uid(), name, date });
+      saveData();
+      $('deadlineForm').reset();
+      $('deadlineDate').value = todayISO();
+      renderDeadlines();
+    }
+
+    function deleteDeadline(id) {
+      data.deadlines = data.deadlines.filter((item) => item.id !== id);
+      saveData();
+      renderDeadlines();
+    }
+
+    function saveReflection(event) {
+      event.preventDefault();
+      const date = $('reviewDate').value;
+      if (!date) return;
+      data.reflections[date] = {
+        good: $('goodText').value.trim(),
+        blocked: $('blockText').value.trim(),
+        tomorrow: $('tomorrowFirst').value.trim()
+      };
+      saveData();
+      $('reviewSaved').classList.remove('hidden');
+      setTimeout(() => $('reviewSaved').classList.add('hidden'), 1800);
+    }
+
+    function loadReflection(date) {
+      const item = data.reflections[date] || {};
+      $('goodText').value = item.good || '';
+      $('blockText').value = item.blocked || '';
+      $('tomorrowFirst').value = item.tomorrow || '';
+    }
+
+    function startTimer() {
+      const taskId = $('timerTask').value;
+      if (!taskId || timer.interval) return;
+      timer.taskId = taskId;
+      timer.startedAt = Date.now();
+      timer.interval = setInterval(() => {
+        timer.seconds += 1;
+        renderTimerInfo();
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (!timer.interval) return;
+      clearInterval(timer.interval);
+      timer.interval = null;
+      const studiedMin = Math.max(1, Math.round(timer.seconds / 60));
+      recordStudy(studiedMin);
+      timer.seconds = 0;
+      timer.startedAt = null;
+      saveData();
+      renderAll();
+    }
+
+    function resetTimer() {
+      if (timer.interval) clearInterval(timer.interval);
+      timer = { taskId: $('timerTask').value || '', seconds: 0, startedAt: null, interval: null };
+      renderTimerInfo();
+    }
+
+    function recordStudy(minutes) {
+      const task = data.tasks.find((item) => item.id === timer.taskId);
+      if (!task) return;
+      task.studiedMin += minutes;
+      if (task.studiedMin >= task.targetMin) task.done = true;
+      data.sessions.push({ id: uid(), taskId: task.id, date: todayISO(), subject: task.subject, minutes, createdAt: new Date().toISOString() });
+    }
+
+    function renderAll() {
+      switchTabClasses();
+      renderTodaySummary();
+      renderTodayTasks();
+      renderTimerOptions();
+      renderDeadlines();
+      renderStudyList();
+      renderStats();
+    }
+
+    function switchTabClasses() {
+      document.querySelectorAll('.tab-btn').forEach((btn) => btn.classList.toggle('tab-active', btn.dataset.tab === activeTab));
+    }
+
+    function renderTodaySummary() {
+      const total = data.sessions.filter((item) => item.date === todayISO()).reduce((sum, item) => sum + item.minutes, 0);
+      $('todayTotal').textContent = minuteText(total);
+    }
+
+    function renderTodayTasks() {
+      const wrap = $('todayTasks');
+      let tasks = data.tasks.filter((item) => item.date === todayISO()).sort(sortTasks);
+      if ($('hideDone').checked) tasks = tasks.filter((item) => !item.done);
+      if (!tasks.length) {
+        wrap.innerHTML = emptyState('오늘 할 일이 없습니다. 위 입력칸에서 첫 공부 계획을 추가하세요.');
+        return;
+      }
+      wrap.innerHTML = tasks.map(taskCard).join('');
+      wrap.querySelectorAll('[data-action]').forEach((btn) => btn.addEventListener('click', handleTaskAction));
+    }
+
+    function taskCard(task) {
+      const progress = Math.min(100, Math.round((task.studiedMin / task.targetMin) * 100));
+      const priorityColor = task.priority === '높음' ? 'bg-pink-50 text-pink-700' : task.priority === '보통' ? 'bg-orange-50 text-orange-700' : 'bg-rose-50 text-rose-600';
+      return `
+        <div class="rounded-lg border border-line p-3 ${task.done ? 'bg-slate-50' : 'bg-white'}">
+          <div class="flex items-start gap-3">
+            <input type="checkbox" ${task.done ? 'checked' : ''} data-action="toggle" data-id="${task.id}" class="mt-1 h-5 w-5 rounded border-slate-300">
+            <div class="min-w-0 flex-1 ${task.done ? 'fade-done' : ''}">
+              <div class="mb-1 flex flex-wrap items-center gap-2">
+                <span class="rounded-md bg-rose-50 px-2 py-1 text-xs font-bold text-main">${escapeHtml(task.subject)}</span>
+                <span class="rounded-md px-2 py-1 text-xs font-bold ${priorityColor}">${task.priority}</span>
+                <span class="text-xs text-slate-500">${task.date}</span>
+              </div>
+              <p class="break-words font-bold">${escapeHtml(task.title)}</p>
+              <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                <div class="h-full rounded-full bg-main" style="width:${progress}%"></div>
+              </div>
+              <p class="mt-1 text-sm text-slate-500">${minuteText(task.studiedMin)} / ${minuteText(task.targetMin)}</p>
+            </div>
+            <div class="flex shrink-0 gap-1">
+              <button data-action="edit" data-id="${task.id}" class="rounded-md border border-line px-2 py-1 text-sm font-bold">수정</button>
+              <button data-action="delete" data-id="${task.id}" class="rounded-md border border-line px-2 py-1 text-sm font-bold text-red-600">삭제</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function handleTaskAction(event) {
+      const { action, id } = event.currentTarget.dataset;
+      if (action === 'toggle') toggleTask(id);
+      if (action === 'edit') editTask(id);
+      if (action === 'delete') deleteTask(id);
+    }
+
+    function renderTimerOptions() {
+      const select = $('timerTask');
+      const openTasks = data.tasks.filter((item) => item.date === todayISO() && !item.done).sort(sortTasks);
+      if (!openTasks.length) {
+        select.innerHTML = '<option value="">오늘 진행할 할 일이 없습니다</option>';
+        timer.taskId = '';
+      } else {
+        select.innerHTML = openTasks.map((task) => `<option value="${task.id}">${escapeHtml(task.subject)} - ${escapeHtml(task.title)}</option>`).join('');
+        if (!openTasks.some((task) => task.id === timer.taskId)) timer.taskId = openTasks[0].id;
+        select.value = timer.taskId;
+      }
+      renderTimerInfo();
+    }
+
+    function renderTimerInfo() {
+      const task = data.tasks.find((item) => item.id === timer.taskId);
+      $('timerSubject').textContent = task ? `${task.subject} · 목표 ${minuteText(task.targetMin)}` : '할 일을 선택하세요';
+      $('timerDisplay').textContent = formatSeconds(timer.seconds);
+    }
+
+    function renderDeadlines() {
+      const wrap = $('deadlineList');
+      const items = [...data.deadlines].sort((a, b) => daysUntil(a.date) - daysUntil(b.date));
+      if (!items.length) {
+        wrap.innerHTML = emptyState('등록된 시험이나 마감이 없습니다.');
+        return;
+      }
+      wrap.innerHTML = items.map((item) => {
+        const d = daysUntil(item.date);
+        const label = d === 0 ? 'D-Day' : d > 0 ? `D-${d}` : `D+${Math.abs(d)}`;
+        return `
+          <div class="flex items-center justify-between gap-3 rounded-lg border border-line p-3">
+            <div class="min-w-0">
+              <p class="break-words font-bold">${escapeHtml(item.name)}</p>
+              <p class="text-sm text-slate-500">${item.date}</p>
+            </div>
+            <div class="flex shrink-0 items-center gap-2">
+      <span class="rounded-lg bg-rose-50 px-3 py-2 font-black text-main">${label}</span>
+              <button data-id="${item.id}" class="delete-deadline rounded-md border border-line px-2 py-1 text-sm font-bold text-red-600">삭제</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      wrap.querySelectorAll('.delete-deadline').forEach((btn) => btn.addEventListener('click', () => deleteDeadline(btn.dataset.id)));
+    }
+
+    function renderStudyList() {
+      const wrap = $('studyList');
+      const today = todayISO();
+      const filterDate = $('listDateFilter').value;
+      document.querySelectorAll('.list-mode').forEach((btn) => {
+        btn.classList.toggle('bg-main', btn.dataset.list === listMode);
+        btn.classList.toggle('text-white', btn.dataset.list === listMode);
+      });
+      let tasks = [...data.tasks];
+      if (filterDate) tasks = tasks.filter((item) => item.date === filterDate);
+      else if (listMode === 'future') tasks = tasks.filter((item) => item.date >= today);
+      else if (listMode === 'past') tasks = tasks.filter((item) => item.date < today);
+      tasks.sort((a, b) => a.date.localeCompare(b.date) || sortTasks(a, b));
+      if (!tasks.length) {
+        wrap.innerHTML = emptyState('조건에 맞는 공부 계획이나 기록이 없습니다.');
+        return;
+      }
+      wrap.innerHTML = tasks.map(taskCard).join('');
+      wrap.querySelectorAll('[data-action]').forEach((btn) => btn.addEventListener('click', handleTaskAction));
+    }
+
+    function renderStats() {
+      renderWeeklyBars();
+      renderSubjectBars();
+    }
+
+    function renderWeeklyBars() {
+      const week = currentWeekDates();
+      const max = Math.max(1, ...week.map((date) => sessionMinutesByDate(date)));
+      $('weeklyBars').innerHTML = week.map((date, idx) => {
+        const min = sessionMinutesByDate(date);
+        const width = Math.max(2, Math.round((min / max) * 100));
+        const names = ['월', '화', '수', '목', '금', '토', '일'];
+        return barRow(`${names[idx]} ${date.slice(5)}`, min, width, 'bg-main');
+      }).join('');
+    }
+
+    function renderSubjectBars() {
+      const weekSet = new Set(currentWeekDates());
+      const totals = {};
+      data.sessions.filter((item) => weekSet.has(item.date)).forEach((item) => {
+        totals[item.subject] = (totals[item.subject] || 0) + item.minutes;
+      });
+      const entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+      if (!entries.length) {
+        $('subjectBars').innerHTML = emptyState('이번 주 공부 기록이 아직 없습니다.');
+        return;
+      }
+      const max = Math.max(...entries.map((item) => item[1]));
+      $('subjectBars').innerHTML = entries.map(([subject, min]) => barRow(escapeHtml(subject), min, Math.max(2, Math.round((min / max) * 100)), 'bg-mint')).join('');
+    }
+
+    function barRow(label, minutes, width, color) {
+      return `
+        <div>
+          <div class="mb-1 flex justify-between gap-2 text-sm">
+            <span class="font-semibold">${label}</span>
+            <span class="text-slate-500">${minuteText(minutes)}</span>
+          </div>
+          <div class="h-3 overflow-hidden rounded-full bg-slate-100">
+            <div class="bar h-full rounded-full ${color}" style="width:${width}%"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function currentWeekDates() {
+      const now = parseDate(todayISO());
+      const day = now.getDay() || 7;
+      const monday = new Date(now);
+      monday.setDate(now.getDate() - day + 1);
+      return Array.from({ length: 7 }, (_, i) => {
+        const date = new Date(monday);
+        date.setDate(monday.getDate() + i);
+        return toISODate(date);
+      });
+    }
+
+    function sessionMinutesByDate(date) {
+      return data.sessions.filter((item) => item.date === date).reduce((sum, item) => sum + item.minutes, 0);
+    }
+
+    function sortTasks(a, b) {
+      const rank = { '높음': 0, '보통': 1, '낮음': 2 };
+      return Number(a.done) - Number(b.done) || rank[a.priority] - rank[b.priority] || a.createdAt.localeCompare(b.createdAt);
+    }
+
+    function daysUntil(date) {
+      return Math.round((parseDate(date) - parseDate(todayISO())) / 86400000);
+    }
+
+    function formatSeconds(total) {
+      const h = String(Math.floor(total / 3600)).padStart(2, '0');
+      const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
+      const s = String(total % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    function showError(id, message) {
+      $(id).textContent = message;
+      $(id).classList.remove('hidden');
+    }
+
+    function hideError(id) {
+      $(id).classList.add('hidden');
+    }
+
+    function emptyState(message) {
+      return `<div class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm font-semibold text-slate-500">${message}</div>`;
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[ch]));
+    }
+
+    init();
+  </script>
+</body>
+</html>
